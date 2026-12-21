@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GW2 Local Account Viewer</title>
+  <style>
+    :root {
+      --bg: #111318;
+      --panel: #1a1d24;
+      --panel-hover: #222630;
+      --border: #2c313d;
+      --text: #e6e8ed;
+      --muted: #9aa0ad;
+      --accent: #d94646;
+      --accent-hover: #ef5353;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    /* Lava lamp background (alb / gri / negru) */
+    .lava-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      overflow: hidden;
+      background: #0b0c10;
+      filter: blur(42px) contrast(1.15);
+      pointer-events: none;
+    }
+    .lava-blob {
+      position: absolute;
+      border-radius: 50%;
+      opacity: 0.55;
+      mix-blend-mode: screen;
+      animation: lavaMove 18s ease-in-out infinite alternate;
+    }
+    .lava-blob.b1 { width: 52vw; height: 52vw; left: -10vw; top: -12vw; background: radial-gradient(circle, #ffffff 0%, #3a3f4b 65%, transparent 72%); animation-duration: 21s; }
+    .lava-blob.b2 { width: 46vw; height: 46vw; right: -12vw; top: 18vh; background: radial-gradient(circle, #d4d8e0 0%, #1a1d24 65%, transparent 72%); animation-duration: 26s; animation-delay: -6s; }
+    .lava-blob.b3 { width: 58vw; height: 58vw; left: 22vw; bottom: -22vw; background: radial-gradient(circle, #f8fafc 0%, #090a0d 70%, transparent 75%); animation-duration: 29s; animation-delay: -12s; }
+
+    @keyframes lavaMove {
+      0%   { transform: translate3d(0, 0, 0) scale(1); }
+      50%  { transform: translate3d(6vw, -5vh, 0) scale(1.14); }
+      100% { transform: translate3d(-7vw, 6vh, 0) scale(0.92); }
+    }
+
+    /* Ochiul rătăcitor */
+    .eye-roamer {
+      position: fixed;
+      width: 112px;
+      height: 112px;
+      z-index: 6;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.86);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.75));
+      border-radius: 50%;
+      overflow: hidden;
+    }
+    .eye-roamer.visible { opacity: 0.92; transform: scale(1); }
+    .eye-roamer img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    body.fx-off .lava-bg,
+    body.fx-off .eye-roamer {
+      display: none !important;
+    }
+
+    header {
+      background: rgba(26, 29, 36, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .container { max-width: 1220px; margin: 0 auto; }
+
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.3px; }
+    h1 span { color: var(--accent); }
+
+    .key-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1;
+      max-width: 980px;
+      align-items: center;
+    }
+
+    input[type="text"], input[type="password"], input[type="search"], select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    input[type="password"] { font-family: monospace; flex: 1; min-width: 180px; }
+    input[type="search"] { flex: 1; min-width: 220px; }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: #282c37;
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #343a47; }
+    button.toggle-on {
+      background: #1f4d36;
+      border: 1px solid #2f7a54;
+      color: #bbf7d0;
+    }
+
+    main { padding: 20px; }
+
+    .status {
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 0.92rem;
+      display: none;
+    }
+    .status.info { display: block; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; }
+    .status.error { display: block; background: #3b1c1c; border: 1px solid #7f2929; color: #fca5a5; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+      padding-bottom: 8px;
+    }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 10px 13px;
+    }
+    .tab-btn:hover { background: transparent; color: var(--text); }
+    .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    /* Characters Grid */
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .char-card {
+      background: rgba(26, 29, 36, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .char-card:hover { background: var(--panel-hover); border-color: var(--accent); }
+    .char-name { font-size: 1.08rem; font-weight: 700; margin-bottom: 4px; }
+    .char-meta { font-size: 0.85rem; color: var(--muted); }
+
+    /* Wallet */
+    .wallet-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+    }
+    .wallet-item {
+      background: rgba(26, 29, 36, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .wallet-item img { width: 28px; height: 28px; border-radius: 4px; }
+    .wallet-val { font-weight: 700; font-size: 0.98rem; }
+    .wallet-name { font-size: 0.82rem; color: var(--muted); }
+
+    /* Equipment Accordion */
+    .eq-list { display: flex; flex-direction: column; gap: 8px; }
+    details.eq-item {
+      background: rgba(26, 29, 36, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    details.eq-item[open] { border-color: #4a5266; }
+    summary.eq-summary {
+      list-style: none;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    summary.eq-summary:hover { background: var(--panel-hover); }
+    summary.eq-summary::-webkit-details-marker { display: none; }
+
+    .item-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 6px;
+      border: 2px solid var(--border);
+      flex-shrink: 0;
+      background: #000;
+    }
+    .eq-info { flex: 1; }
+    .eq-slot { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .eq-name { font-weight: 700; font-size: 0.98rem; }
+    .eq-skin { font-size: 0.83rem; color: #93c5fd; margin-top: 2px; }
+    .eq-chevron { color: var(--muted); font-size: 0.85rem; }
+
+    .dye-strip { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+    .dye-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #12151b;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 8px 2px 4px;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+    }
+    .dye-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.35);
+      flex-shrink: 0;
+    }
+
+    .eq-details {
+      padding: 12px 14px 14px 66px;
+      border-top: 1px solid var(--border);
+      background: #14171d;
+      font-size: 0.9rem;
+    }
+    .stat-list { margin: 8px 0 0; padding: 0; list-style: none; }
+    .stat-list li { color: #7ee787; font-weight: 600; }
+    .desc { color: var(--muted); font-style: italic; margin-top: 8px; font-size: 0.85rem; }
+
+    .upgrade-block { margin-top: 8px; }
+    .upgrade-list { margin: 4px 0 0; padding-left: 18px; color: #e2e8f0; }
+    .upgrade-list li { margin-bottom: 3px; }
+    .upgrade-meta { color: var(--muted); font-size: 0.8rem; }
+
+    /* Bags, Bank & Materials Grids */
+    .section-card {
+      background: rgba(26, 29, 36, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .section-title { font-weight: 700; margin-bottom: 10px; font-size: 0.95rem; color: var(--muted); }
+    .inv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+      gap: 6px;
+    }
+    .inv-slot {
+      width: 52px;
+      height: 52px;
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .inv-slot img { width: 100%; height: 100%; object-fit: cover; }
+    .inv-count {
+      position: absolute;
+      bottom: 2px;
+      right: 3px;
+      background: rgba(0, 0, 0, 0.82);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0 3px;
+      border-radius: 3px;
+    }
+
+    /* Search Results */
+    .search-results { display: flex; flex-direction: column; gap: 8px; }
+    .search-row {
+      background: rgba(26, 29, 36, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .search-loc { margin-left: auto; text-align: right; font-size: 0.84rem; }
+    .badge {
+      display: inline-block;
+      background: #252b38;
+      border: 1px solid #3a4254;
+      color: #cbd5e1;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    /* Unlocked Grid */
+    .unlock-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .unlock-card {
+      background: rgba(26, 29, 36, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .unlock-card.locked { opacity: 0.45; border-style: dashed; }
+    .swatch {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      border: 2px solid #475569;
+      flex-shrink: 0;
+    }
+    .unlock-name { font-size: 0.88rem; font-weight: 600; }
+    .unlock-sub { font-size: 0.75rem; color: var(--muted); }
+
+    /* GW2 Rarity Colors */
+    .rarity-Junk { border-color: #aaa !important; color: #aaa; }
+    .rarity-Basic { border-color: #fff !important; color: #fff; }
+    .rarity-Fine { border-color: #62a4da !important; color: #62a4da; }
+    .rarity-Masterwork { border-color: #1a9306 !important; color: #36c41c; }
+    .rarity-Rare { border-color: #fcd00b !important; color: #fcd00b; }
+    .rarity-Exotic { border-color: #ffa405 !important; color: #ffa405; }
+    .rarity-Ascended { border-color: #fb3e8d !important; color: #fb3e8d; }
+    .rarity-Legendary { border-color: #9b59b6 !important; color: #c084fc; }
+
+    .back-bar { margin-bottom: 14px; display: flex; align-items: center; gap: 12px; }
+  </style>
+</head>
+<body>
+
+<div class="lava-bg" aria-hidden="true">
+  <div class="lava-blob b1"></div>
+  <div class="lava-blob b2"></div>
+  <div class="lava-blob b3"></div>
+</div>
+
+<div id="eyeRoamer" class="eye-roamer" aria-hidden="true">
+  <img id="eyeGif" alt="Ochi animat" />
+</div>
+
+<header>
+  <div class="container header-row">
+    <h1>GW2 <span>Account Viewer</span></h1>
+    <div class="key-form">
+      <select id="savedKeysSelect" title="Chei salvate">
+        <option value="">-- Chei salvate --</option>
+      </select>
+      <input type="text" id="keyLabelInput" placeholder="Nume (ex. Main)" style="max-width: 140px;" />
+      <input type="password" id="apiKeyInput" placeholder="API Key GW2 (account, characters, inventories, wallet, unlocks)" />
+      <button type="button" class="secondary" id="toggleKeyBtn" title="Arată/Ascunde cheia">👁</button>
+      <button type="button" class="secondary" id="saveKeyBtn">Salvează</button>
+      <button type="button" class="secondary" id="deleteKeyBtn">Șterge</button>
+      <button type="button" class="toggle-on" id="fxToggleBtn" title="Pornește/Oprește fundalul lava lamp și ochiul">FX: ON</button>
+      <button id="loadBtn">Load Account</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div id="status" class="status"></div>
+  <div id="app"></div>
+</main>
+
+<script>
+  const API = "https://api.guildwars2.com/v2";
+  const RARITIES = ["All", "Junk", "Basic", "Fine", "Masterwork", "Rare", "Exotic", "Ascended", "Legendary"];
+
+  // Opțional: doar pentru uz strict personal (nu partaja fișierul cu cheia completată)
+  const DEFAULT_API_KEY = "";
+
+  // Opțional: cale locală către GIF-ul salvat (ex. "./eye.gif")
+  const EYE_GIF_SRC = "";
+
+  const SAVED_KEYS_STORAGE = "gw2_saved_profiles_v1";
+  const ACTIVE_PROFILE_STORAGE = "gw2_active_profile_v1";
+  const FX_ENABLED_STORAGE = "gw2_fx_enabled_v1";
+
+  const itemCache = new Map();
+  const skinCache = new Map();
+  const colorCache = new Map();
+  const currencyCache = new Map();
+  const itemStatCache = new Map();
+  const materialCategoryCache = new Map();
+
+  let searchIndex = [];
+
+  let state = {
+    apiKey: localStorage.getItem("gw2_api_key") || DEFAULT_API_KEY || "",
+    fxEnabled: localStorage.getItem(FX_ENABLED_STORAGE) !== "false",
+    account: null,
+    characters: [],
+    wallet: [],
+    bank: [],
+    materials: [],
+    unlockedSkins: new Set(),
+    unlockedDyes: new Set(),
+    catalogLoaded: false,
+    catalogLoading: false,
+    activeTab: "characters",
+    searchQuery: "",
+    rarityFilter: "All",
+    unlockTab: "weapons",
+    unlockQuery: "",
+    hideLocked: false,
+    hideUnlocked: false,
+    unlockLimit: 240,
+    selectedChar: null,
+    charTab: "equipment"
+  };
+
+  const statusEl = document.getElementById("status");
+  const appEl = document.getElementById("app");
+  const savedKeysSelect = document.getElementById("savedKeysSelect");
+  const keyLabelInput = document.getElementById("keyLabelInput");
+  const keyInput = document.getElementById("apiKeyInput");
+  const toggleKeyBtn = document.getElementById("toggleKeyBtn");
+  const saveKeyBtn = document.getElementById("saveKeyBtn");
+  const deleteKeyBtn = document.getElementById("deleteKeyBtn");
+  const fxToggleBtn = document.getElementById("fxToggleBtn");
+  const loadBtn = document.getElementById("loadBtn");
+
+  const eyeEl = document.getElementById("eyeRoamer");
+  const eyeImg = document.getElementById("eyeGif");
+  let eyeHideTimer = null;
+  let eyeSpawnTimer = null;
+
+  function setStatus(msg, type = "info") {
+    if (!msg) {
+      statusEl.className = "status";
+      statusEl.textContent = "";
+      return;
+    }
+    statusEl.className = `status ${type}`;
+    statusEl.textContent = msg;
+  }
+
+  function applyFxState() {
+    document.body.classList.toggle("fx-off", !state.fxEnabled);
+    fxToggleBtn.textContent = state.fxEnabled ? "FX: ON" : "FX: OFF";
+    fxToggleBtn.classList.toggle("toggle-on", state.fxEnabled);
+    fxToggleBtn.classList.toggle("secondary", !state.fxEnabled);
+    localStorage.setItem(FX_ENABLED_STORAGE, String(state.fxEnabled));
+
+    if (!state.fxEnabled) {
+      clearTimeout(eyeHideTimer);
+      clearTimeout(eyeSpawnTimer);
+      eyeEl.classList.remove("visible");
+    } else {
+      scheduleNextEye(400);
+    }
+  }
+
+  function setFallbackEyeSvg() {
+    const svg = encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <rect width="120" height="120" fill="#0b0c10"/>
+        <path d="M12 60 Q60 16 108 60 Q60 104 12 60 Z" fill="#f4f4f5" stroke="#111" stroke-width="4">
+          <animate attributeName="d" dur="3.4s" repeatCount="indefinite"
+            values="M12 60 Q60 60 108 60 Q60 60 12 60 Z;
+                    M12 60 Q60 16 108 60 Q60 104 12 60 Z;
+                    M12 60 Q60 18 108 60 Q60 102 12 60 Z;
+                    M12 60 Q60 60 108 60 Q60 60 12 60 Z"/>
+        </path>
+        <circle cx="60" cy="60" r="16" fill="#090a0d">
+          <animate attributeName="cx" dur="3.4s" repeatCount="indefinite"
+            values="60;46;74;60"/>
+        </circle>
+        <circle cx="55" cy="54" r="4" fill="#ffffff"/>
+      </svg>
+    `);
+    eyeImg.src = `data:image/svg+xml,${svg}`;
+  }
+
+  function scheduleNextEye(delayMs) {
+    clearTimeout(eyeSpawnTimer);
+    if (!state.fxEnabled) return;
+    eyeSpawnTimer = setTimeout(() => {
+      if (!state.fxEnabled) return;
+      const pad = 140;
+      const maxX = Math.max(24, window.innerWidth - pad);
+      const maxY = Math.max(96, window.innerHeight - pad);
+      const x = Math.floor(24 + Math.random() * (maxX - 24));
+      const y = Math.floor(84 + Math.random() * (maxY - 84));
+
+      eyeEl.style.left = `${x}px`;
+      eyeEl.style.top = `${y}px`;
+      eyeEl.classList.add("visible");
+
+      clearTimeout(eyeHideTimer);
+      eyeHideTimer = setTimeout(() => {
+        eyeEl.classList.remove("visible");
+      }, 3400);
+
+      scheduleNextEye(7000 + Math.floor(Math.random() * 11000));
+    }, delayMs);
+  }
+
+  if (EYE_GIF_SRC) {
+    eyeImg.src = EYE_GIF_SRC;
+    eyeImg.onerror = setFallbackEyeSvg;
+  } else {
+    setFallbackEyeSvg();
+  }
+
+  function getSavedProfiles() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SAVED_KEYS_STORAGE) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function setSavedProfiles(list) {
+    localStorage.setItem(SAVED_KEYS_STORAGE, JSON.stringify(list));
+  }
+
+  function refreshProfilesDropdown(selectedLabel = "") {
+    const profiles = getSavedProfiles();
+    savedKeysSelect.innerHTML = `<option value="">-- Chei salvate --</option>`;
+    for (const p of profiles) {
+      const opt = document.createElement("option");
+      opt.value = p.label;
+      opt.textContent = p.label;
+      if (p.label === selectedLabel) opt.selected = true;
+      savedKeysSelect.appendChild(opt);
+    }
+  }
+
+  function saveCurrentProfile() {
+    const key = keyInput.value.trim();
+    if (!key) {
+      setStatus("Introdu un API Key înainte să salvezi.", "error");
+      return;
+    }
+    const label = keyLabelInput.value.trim() || `Cont ${getSavedProfiles().length + 1}`;
+    const profiles = getSavedProfiles().filter(p => p.label !== label);
+    profiles.push({ label, key });
+    setSavedProfiles(profiles);
+    localStorage.setItem(ACTIVE_PROFILE_STORAGE, label);
+    localStorage.setItem("gw2_api_key", key);
+    refreshProfilesDropdown(label);
+    setStatus(`Profilul "${label}" a fost salvat local.`, "info");
+  }
+
+  function deleteSelectedProfile() {
+    const label = savedKeysSelect.value;
+    if (!label) return;
+    const profiles = getSavedProfiles().filter(p => p.label !== label);
+    setSavedProfiles(profiles);
+    if (localStorage.getItem(ACTIVE_PROFILE_STORAGE) === label) {
+      localStorage.removeItem(ACTIVE_PROFILE_STORAGE);
+    }
+    refreshProfilesDropdown("");
+    keyLabelInput.value = "";
+    setStatus(`Profilul "${label}" a fost șters.`, "info");
+  }
+
+  async function gw2Fetch(endpoint, useAuth = false) {
+    const url = new URL(`${API}${endpoint}`);
+    if (useAuth) url.searchParams.set("access_token", state.apiKey);
+    const res = await fetch(url.toString());
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`HTTP ${res.status} pe ${endpoint} ${errText}`);
+    }
+    return res.json();
+  }
+
+  async function fetchBatch(endpoint, ids, cacheMap, concurrency = 5) {
+    const missing = [...new Set(ids.filter(id => id != null && !cacheMap.has(id)))];
+    const chunks = [];
+    for (let i = 0; i < missing.length; i += 200) {
+      chunks.push(missing.slice(i, i + 200));
+    }
+
+    let idx = 0;
+    async function worker() {
+      while (idx < chunks.length) {
+        const chunk = chunks[idx++];
+        const data = await gw2Fetch(`${endpoint}?ids=${chunk.join(",")}`);
+        for (const obj of data) cacheMap.set(obj.id, obj);
+      }
+    }
+
+    await Promise.all(Array.from({ length: Math.min(concurrency, chunks.length) }, worker));
+  }
+
+  function formatGold(copper) {
+    const g = Math.floor(copper / 10000);
+    const s = Math.floor((copper % 10000) / 100);
+    const c = copper % 100;
+    return `${g.toLocaleString()}g ${s}s ${c}c`;
+  }
+
+  function rgbToHex(rgb) {
+    if (!Array.isArray(rgb) || rgb.length < 3) return "#334155";
+    return "#" + rgb.slice(0, 3).map(n => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0")).join("");
+  }
+
+  function getDyeHexForProfession(colorObj, profession) {
+    if (!colorObj) return "#334155";
+    const prof = (profession || "").toLowerCase();
+    let layer = "cloth";
+    if (["ranger", "engineer", "thief"].includes(prof)) layer = "leather";
+    else if (["warrior", "guardian", "revenant"].includes(prof)) layer = "metal";
+    const rgb = colorObj[layer]?.rgb || colorObj.cloth?.rgb || colorObj.base_rgb;
+    return rgbToHex(rgb);
+  }
+
+  function rebuildSearchIndex() {
+    const entries = [];
+
+    state.bank.forEach((slot, idx) => {
+      if (!slot) return;
+      const item = itemCache.get(slot.id);
+      if (!item) return;
+      entries.push({
+        id: slot.id, name: item.name, rarity: item.rarity, icon: item.icon || "",
+        count: slot.count || 1, location: `Bank • Slot ${idx + 1}`, charName: null
+      });
+    });
+
+    for (const mat of state.materials) {
+      if (!mat || !mat.count) continue;
+      const item = itemCache.get(mat.id);
+      if (!item) continue;
+      const cat = materialCategoryCache.get(mat.category);
+      entries.push({
+        id: mat.id, name: item.name, rarity: item.rarity, icon: item.icon || "",
+        count: mat.count, location: `Material Storage${cat ? ` • ${cat.name}` : ""}`, charName: null
+      });
+    }
+
+    for (const c of state.characters) {
+      for (const eq of (c.equipment || [])) {
+        const item = itemCache.get(eq.id);
+        if (!item) continue;
+        entries.push({
+          id: eq.id, name: item.name, rarity: item.rarity, icon: item.icon || "",
+          count: 1, location: `${c.name} • Equipment (${eq.slot})`, charName: c.name
+        });
+      }
+      (c.bags || []).forEach((bag, bagIdx) => {
+        if (!bag) return;
+        const bagName = itemCache.get(bag.id)?.name || `Bag ${bagIdx + 1}`;
+        (bag.inventory || []).forEach((slot, slotIdx) => {
+          if (!slot) return;
+          const item = itemCache.get(slot.id);
+          if (!item) return;
+          entries.push({
+            id: slot.id, name: item.name, rarity: item.rarity, icon: item.icon || "",
+            count: slot.count || 1, location: `${c.name} • ${bagName} (Slot ${slotIdx + 1})`, charName: c.name
+          });
+        });
+      });
+    }
+
+    searchIndex = entries;
+  }
+
+  async function loadAccount() {
+    const key = keyInput.value.trim();
+    if (!key) {
+      setStatus("Introdu un API Key valid din contul tău ArenaNet.", "error");
+      return;
+    }
+    state.apiKey = key;
+    localStorage.setItem("gw2_api_key", key);
+    state.selectedChar = null;
+    state.catalogLoaded = false;
+
+    try {
+      setStatus("Se încarcă Account, Characters, Wallet, Bank, Materials și detalii echipament...");
+      const [account, charNames, wallet, bank, materials, matCats] = await Promise.all([
+        gw2Fetch("/account", true),
+        gw2Fetch("/characters", true),
+        gw2Fetch("/account/wallet", true),
+        gw2Fetch("/account/bank", true),
+        gw2Fetch("/account/materials", true),
+        gw2Fetch("/materials")
+      ]);
+
+      for (const cat of matCats) materialCategoryCache.set(cat.id, cat);
+      const chars = await gw2Fetch(`/characters?ids=${charNames.map(encodeURIComponent).join(",")}`, true);
+
+      const itemIds = [];
+      const statIds = [];
+      const skinIds = [];
+      const dyeIds = [];
+
+      for (const slot of bank) {
+        if (slot) {
+          itemIds.push(slot.id);
+          if (slot.stats?.id) statIds.push(slot.stats.id);
+          if (slot.skin) skinIds.push(slot.skin);
+        }
+      }
+      for (const mat of materials) {
+        if (mat?.id) itemIds.push(mat.id);
+      }
+      for (const c of chars) {
+        for (const eq of (c.equipment || [])) {
+          itemIds.push(eq.id);
+          if (eq.stats?.id) statIds.push(eq.stats.id);
+          if (eq.skin) skinIds.push(eq.skin);
+          if (Array.isArray(eq.dyes)) {
+            for (const d of eq.dyes) {
+              if (d != null) dyeIds.push(d);
+            }
+          }
+          if (Array.isArray(eq.upgrades)) {
+            for (const u of eq.upgrades) {
+              if (u != null) itemIds.push(u);
+            }
+          }
+          if (Array.isArray(eq.infusions)) {
+            for (const inf of eq.infusions) {
+              if (inf != null) itemIds.push(inf);
+            }
+          }
+        }
+        for (const bag of (c.bags || [])) {
+          if (!bag) continue;
+          itemIds.push(bag.id);
+          for (const slot of (bag.inventory || [])) {
+            if (slot) itemIds.push(slot.id);
+          }
+        }
+      }
+
+      await Promise.all([
+        fetchBatch("/currencies", wallet.map(w => w.id), currencyCache),
+        fetchBatch("/items", itemIds, itemCache),
+        fetchBatch("/itemstats", statIds, itemStatCache),
+        fetchBatch("/skins", skinIds, skinCache),
+        fetchBatch("/colors", dyeIds, colorCache)
+      ]);
+
+      state.account = account;
+      state.characters = chars;
+      state.wallet = wallet;
+      state.bank = bank;
+      state.materials = materials;
+
+      rebuildSearchIndex();
+      setStatus("");
+      render();
+    } catch (err) {
+      setStatus(`Eroare la încărcare: ${err.message}`, "error");
+    }
+  }
+
+  async function ensureUnlockedCatalog() {
+    if (state.catalogLoaded || state.catalogLoading) return;
+    state.catalogLoading = true;
+    try {
+      setStatus("Se încarcă catalogul complet de Skins și Dyes (poate dura câteva secunde la prima accesare)...");
+      const [accSkins, accDyes, allSkinIds, allColorIds] = await Promise.all([
+        gw2Fetch("/account/skins", true),
+        gw2Fetch("/account/dyes", true),
+        gw2Fetch("/skins"),
+        gw2Fetch("/colors")
+      ]);
+
+      state.unlockedSkins = new Set(accSkins);
+      state.unlockedDyes = new Set(accDyes);
+
+      await Promise.all([
+        fetchBatch("/skins", allSkinIds, skinCache, 8),
+        fetchBatch("/colors", allColorIds, colorCache, 8)
+      ]);
+
+      state.catalogLoaded = true;
+      setStatus("");
+    } catch (err) {
+      setStatus(`Eroare la încărcarea Unlocked (verifică permisiunea 'unlocks' pe API Key): ${err.message}`, "error");
+    } finally {
+      state.catalogLoading = false;
+      render();
+    }
+  }
+
+  function switchTab(tab) {
+    state.activeTab = tab;
+    state.selectedChar = null;
+    if (tab === "unlocked") ensureUnlockedCatalog();
+    render();
+  }
+
+  function openCharacter(charName) {
+    const char = state.characters.find(c => c.name === charName);
+    if (!char) return;
+    state.selectedChar = char;
+    state.charTab = "equipment";
+    render();
+  }
+
+  function render() {
+    if (!state.account) {
+      appEl.innerHTML = `<p style="color: var(--muted)">Introdu API Key-ul sus (sau salvează un profil) și apasă <b>Load Account</b>.</p>`;
+      return;
+    }
+
+    if (state.selectedChar) {
+      renderCharacterView(state.selectedChar);
+      return;
+    }
+
+    const matCount = state.materials.filter(m => m && m.count > 0).length;
+
+    let html = `
+      <div style="margin-bottom: 12px;">
+        <strong>Cont:</strong> ${state.account.name} &nbsp;•&nbsp;
+        <span style="color:var(--muted)">Indexate: ${searchIndex.length} intrări de iteme</span>
+      </div>
+
+      <div class="toolbar">
+        <div class="tabs">
+          <button class="tab-btn ${state.activeTab === "characters" ? "active" : ""}" onclick="switchTab('characters')">Characters (${state.characters.length})</button>
+          <button class="tab-btn ${state.activeTab === "bank" ? "active" : ""}" onclick="switchTab('bank')">Bank (${state.bank.filter(Boolean).length})</button>
+          <button class="tab-btn ${state.activeTab === "materials" ? "active" : ""}" onclick="switchTab('materials')">Materials (${matCount})</button>
+          <button class="tab-btn ${state.activeTab === "wallet" ? "active" : ""}" onclick="switchTab('wallet')">Wallet</button>
+          <button class="tab-btn ${state.activeTab === "unlocked" ? "active" : ""}" onclick="switchTab('unlocked')">Unlocked</button>
+          <button class="tab-btn ${state.activeTab === "search" ? "active" : ""}" onclick="switchTab('search')">Search</button>
+        </div>
+      </div>
+    `;
+
+    if (state.activeTab === "characters") {
+      html += `<div class="char-grid">`;
+      for (const c of state.characters) {
+        const hours = Math.floor((c.age || 0) / 3600);
+        html += `
+          <div class="char-card" onclick="openCharacter('${c.name.replace(/'/g, "\\'")}')">
+            <div class="char-name">${c.name}</div>
+            <div class="char-meta">Lvl ${c.level} ${c.race} ${c.profession}</div>
+            <div class="char-meta">${hours}h jucate</div>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    } else if (state.activeTab === "bank") {
+      html += `<div class="section-card"><div class="section-title">Account Bank (${state.bank.length} slots)</div><div class="inv-grid">`;
+      state.bank.forEach((slot, i) => {
+        if (!slot) {
+          html += `<div class="inv-slot" title="Slot ${i + 1} (gol)"></div>`;
+          return;
+        }
+        const item = itemCache.get(slot.id);
+        const rarityClass = item ? `rarity-${item.rarity}` : "";
+        html += `
+          <div class="inv-slot ${rarityClass}" title="Slot ${i + 1}: ${item ? `${item.name} (${item.rarity})` : slot.id}">
+            ${item?.icon ? `<img src="${item.icon}" alt="">` : ""}
+            ${slot.count > 1 ? `<span class="inv-count">${slot.count}</span>` : ""}
+          </div>
+        `;
+      });
+      html += `</div></div>`;
+    } else if (state.activeTab === "materials") {
+      const grouped = new Map();
+      for (const mat of state.materials) {
+        if (!mat || !mat.count) continue;
+        if (!grouped.has(mat.category)) grouped.set(mat.category, []);
+        grouped.get(mat.category).push(mat);
+      }
+      for (const [catId, list] of grouped.entries()) {
+        const catName = materialCategoryCache.get(catId)?.name || `Category ${catId}`;
+        html += `<div class="section-card"><div class="section-title">${catName} (${list.length})</div><div class="inv-grid">`;
+        for (const mat of list) {
+          const item = itemCache.get(mat.id);
+          const rarityClass = item ? `rarity-${item.rarity}` : "";
+          html += `
+            <div class="inv-slot ${rarityClass}" title="${item ? `${item.name} (${item.rarity})` : mat.id}">
+              ${item?.icon ? `<img src="${item.icon}" alt="">` : ""}
+              <span class="inv-count">${mat.count.toLocaleString()}</span>
+            </div>
+          `;
+        }
+        html += `</div></div>`;
+      }
+    } else if (state.activeTab === "wallet") {
+      html += `<div class="wallet-grid">`;
+      for (const w of state.wallet) {
+        const cur = currencyCache.get(w.id);
+        const value = w.id === 1 ? formatGold(w.value) : w.value.toLocaleString();
+        html += `
+          <div class="wallet-item">
+            ${cur?.icon ? `<img src="${cur.icon}" alt="">` : ""}
+            <div>
+              <div class="wallet-val">${value}</div>
+              <div class="wallet-name">${cur?.name || `Currency #${w.id}`}</div>
+            </div>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    } else if (state.activeTab === "search") {
+      html += `
+        <div class="filter-bar">
+          <input type="search" id="globalSearch" value="${state.searchQuery.replace(/"/g, "&quot;")}" placeholder="Caută după nume (opțional dacă filtrezi după raritate)..." />
+          <select id="raritySelect">
+            ${RARITIES.map(r => `<option value="${r}" ${state.rarityFilter === r ? "selected" : ""}>Raritate: ${r}</option>`).join("")}
+          </select>
+          <button class="secondary" onclick="state.searchQuery='';state.rarityFilter='All';render()">Reset</button>
+        </div>
+      `;
+
+      const q = state.searchQuery.trim().toLowerCase();
+      const matches = searchIndex.filter(entry => {
+        const rarityOk = state.rarityFilter === "All" || entry.rarity === state.rarityFilter;
+        const nameOk = !q || entry.name.toLowerCase().includes(q);
+        return rarityOk && nameOk;
+      });
+
+      html += `<div style="margin-bottom: 12px; color: var(--muted);">Rezultate găsite: <b>${matches.length}</b></div>`;
+      html += `<div class="search-results">`;
+      for (const m of matches.slice(0, 300)) {
+        html += `
+          <div class="search-row">
+            <img class="item-icon rarity-${m.rarity}" src="${m.icon}" alt="">
+            <div>
+              <div class="eq-name rarity-${m.rarity}">${m.name}</div>
+              <div class="char-meta">${m.rarity} • Cantitate: ${m.count.toLocaleString()}</div>
+            </div>
+            <div class="search-loc">
+              <span class="badge">${m.location}</span>
+              ${m.charName ? `<div style="margin-top:4px;"><button class="secondary" style="padding:4px 10px;font-size:0.78rem" onclick="openCharacter('${m.charName.replace(/'/g, "\\'")}')">Deschide caracter</button></div>` : ""}
+            </div>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    } else if (state.activeTab === "unlocked") {
+      if (!state.catalogLoaded) {
+        html += `<p style="color:var(--muted)">Se încarcă datele de wardrobe...</p>`;
+      } else {
+        const allSkins = [...skinCache.values()];
+        const weaponSkins = allSkins.filter(s => s.type === "Weapon");
+        const armorSkins = allSkins.filter(s => s.type === "Armor");
+        const allColors = [...colorCache.values()];
+
+        const uWeapons = weaponSkins.filter(s => state.unlockedSkins.has(s.id)).length;
+        const uArmor = armorSkins.filter(s => state.unlockedSkins.has(s.id)).length;
+        const uDyes = allColors.filter(c => state.unlockedDyes.has(c.id)).length;
+
+        html += `
+          <div class="filter-bar">
+            <button class="secondary ${state.unlockTab === "weapons" ? "toggle-on" : ""}" onclick="state.unlockTab='weapons';state.unlockLimit=240;render()">Weapon Skins (${uWeapons}/${weaponSkins.length})</button>
+            <button class="secondary ${state.unlockTab === "armor" ? "toggle-on" : ""}" onclick="state.unlockTab='armor';state.unlockLimit=240;render()">Armor Skins (${uArmor}/${armorSkins.length})</button>
+            <button class="secondary ${state.unlockTab === "dyes" ? "toggle-on" : ""}" onclick="state.unlockTab='dyes';state.unlockLimit=240;render()">Dyes (${uDyes}/${allColors.length})</button>
+
+            <button class="secondary ${state.hideLocked ? "toggle-on" : ""}" onclick="state.hideLocked=!state.hideLocked;render()">Hide locked</button>
+            <button class="secondary ${state.hideUnlocked ? "toggle-on" : ""}" onclick="state.hideUnlocked=!state.hideUnlocked;render()">Hide unlocked</button>
+
+            <input type="search" id="unlockSearch" value="${state.unlockQuery.replace(/"/g, "&quot;")}" placeholder="Filtrează după nume..." />
+          </div>
+        `;
+
+        const q = state.unlockQuery.trim().toLowerCase();
+        let list = [];
+
+        if (state.unlockTab === "dyes") {
+          list = allColors.map(c => ({
+            id: c.id,
+            name: c.name,
+            sub: c.categories?.[0] || "Dye",
+            hex: rgbToHex(c.cloth?.rgb || c.base_rgb),
+            unlocked: state.unlockedDyes.has(c.id),
+            isDye: true
+          }));
+        } else {
+          const source = state.unlockTab === "weapons" ? weaponSkins : armorSkins;
+          list = source.map(s => ({
+            id: s.id,
+            name: s.name,
+            sub: s.details?.type || s.type,
+            icon: s.icon || "",
+            unlocked: state.unlockedSkins.has(s.id),
+            isDye: false
+          }));
+        }
+
+        const filtered = list.filter(item => {
+          if (state.hideLocked && !item.unlocked) return false;
+          if (state.hideUnlocked && item.unlocked) return false;
+          if (q && !item.name.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const visible = filtered.slice(0, state.unlockLimit);
+        html += `<div style="margin-bottom:10px;color:var(--muted)">Afișate: <b>${visible.length}</b> / ${filtered.length}</div>`;
+        html += `<div class="unlock-grid">`;
+        for (const item of visible) {
+          html += `
+            <div class="unlock-card ${item.unlocked ? "" : "locked"}">
+              ${item.isDye
+                ? `<div class="swatch" style="background:${item.hex}"></div>`
+                : `<img class="item-icon" src="${item.icon}" alt="">`}
+              <div>
+                <div class="unlock-name">${item.name}</div>
+                <div class="unlock-sub">${item.sub} • ${item.unlocked ? "Unlocked" : "Locked"}</div>
+              </div>
+            </div>
+          `;
+        }
+        html += `</div>`;
+
+        if (filtered.length > visible.length) {
+          html += `<div style="margin-top:14px"><button class="secondary" onclick="state.unlockLimit+=240;render()">Arată încă 240</button></div>`;
+        }
+      }
+    }
+
+    appEl.innerHTML = html;
+
+    const globalSearch = document.getElementById("globalSearch");
+    if (globalSearch) {
+      globalSearch.addEventListener("input", (e) => {
+        const val = e.target.value;
+        state.searchQuery = val;
+        render();
+        const next = document.getElementById("globalSearch");
+        if (next) { next.focus(); next.setSelectionRange(val.length, val.length); }
+      });
+    }
+
+    const raritySelect = document.getElementById("raritySelect");
+    if (raritySelect) {
+      raritySelect.addEventListener("change", (e) => {
+        state.rarityFilter = e.target.value;
+        render();
+      });
+    }
+
+    const unlockSearch = document.getElementById("unlockSearch");
+    if (unlockSearch) {
+      unlockSearch.addEventListener("input", (e) => {
+        const val = e.target.value;
+        state.unlockQuery = val;
+        state.unlockLimit = 240;
+        render();
+        const next = document.getElementById("unlockSearch");
+        if (next) { next.focus(); next.setSelectionRange(val.length, val.length); }
+      });
+    }
+  }
+
+  function renderCharacterView(c) {
+    let html = `
+      <div class="back-bar">
+        <button class="secondary" onclick="state.selectedChar=null;render()">← Înapoi</button>
+        <div>
+          <strong style="font-size:1.15rem">${c.name}</strong>
+          <span style="color:var(--muted)"> — Lvl ${c.level} ${c.race} ${c.profession}</span>
+        </div>
+      </div>
+
+      <div class="tabs" style="margin-bottom: 16px;">
+        <button class="tab-btn ${state.charTab === "equipment" ? "active" : ""}" onclick="state.charTab='equipment';render()">Equipment (${c.equipment?.length || 0})</button>
+        <button class="tab-btn ${state.charTab === "inventory" ? "active" : ""}" onclick="state.charTab='inventory';render()">Inventory</button>
+      </div>
+    `;
+
+    if (state.charTab === "equipment") {
+      html += `<div class="eq-list">`;
+      for (const eq of (c.equipment || [])) {
+        const item = itemCache.get(eq.id);
+        if (!item) continue;
+
+        const rarityClass = `rarity-${item.rarity}`;
+        const skin = eq.skin ? skinCache.get(eq.skin) : null;
+        const displayIcon = skin?.icon || item.icon || "";
+
+        const hasDyes = Array.isArray(eq.dyes) && eq.dyes.some(d => d != null);
+        const dyeEntries = Array.isArray(eq.dyes)
+          ? eq.dyes.map((dyeId, idx) => {
+              if (dyeId == null) return { slot: idx + 1, name: "Empty", hex: null, empty: true };
+              const col = colorCache.get(dyeId);
+              return {
+                slot: idx + 1,
+                name: col?.name || `Dye #${dyeId}`,
+                hex: getDyeHexForProfession(col, c.profession),
+                empty: false
+              };
+            })
+          : [];
+
+        const statList = [];
+        let statPrefix = "";
+        if (eq.stats?.attributes) {
+          const statObj = itemStatCache.get(eq.stats.id);
+          statPrefix = statObj ? statObj.name : "Custom Stats";
+          for (const [k, v] of Object.entries(eq.stats.attributes)) statList.push(`+${v} ${k}`);
+        } else if (item.details?.infix_upgrade?.attributes) {
+          for (const attr of item.details.infix_upgrade.attributes) statList.push(`+${attr.modifier} ${attr.attribute}`);
+        }
+
+        const upgradeItems = (eq.upgrades || [])
+          .map(id => itemCache.get(id))
+          .filter(Boolean);
+
+        const infusionItems = (eq.infusions || [])
+          .map(id => itemCache.get(id))
+          .filter(Boolean);
+
+        html += `
+          <details class="eq-item">
+            <summary class="eq-summary">
+              <img class="item-icon ${rarityClass}" src="${displayIcon}" alt="" />
+              <div class="eq-info">
+                <div class="eq-slot">${eq.slot}</div>
+                <div class="eq-name ${rarityClass}">${item.name}</div>
+                ${skin ? `<div class="eq-skin">Transmogged as: ${skin.name}</div>` : ""}
+                ${hasDyes ? `
+                  <div class="dye-strip">
+                    ${dyeEntries.filter(d => !d.empty).map(d => `
+                      <span class="dye-chip" title="Dye Slot ${d.slot}: ${d.name}">
+                        <span class="dye-dot" style="background:${d.hex}"></span>${d.name}
+                      </span>
+                    `).join("")}
+                  </div>
+                ` : ""}
+              </div>
+              <div class="eq-chevron">▼ Detalii</div>
+            </summary>
+            <div class="eq-details">
+              <div><strong>Raritate:</strong> <span class="${rarityClass}">${item.rarity}</span> &nbsp;|&nbsp; <strong>Tip:</strong> ${item.type} &nbsp;|&nbsp; <strong>Lvl:</strong> ${item.level}</div>
+              ${skin ? `<div style="margin-top:4px;color:#93c5fd;"><strong>Skin activ:</strong> ${skin.name} (${skin.details?.type || skin.type})</div>` : ""}
+              ${hasDyes ? `
+                <div style="margin-top:6px;">
+                  <strong>Dyes:</strong>
+                  <div class="dye-strip" style="margin-top:4px;">
+                    ${dyeEntries.map(d => d.empty
+                      ? `<span class="dye-chip" style="opacity:0.55">Slot ${d.slot}: —</span>`
+                      : `<span class="dye-chip"><span class="dye-dot" style="background:${d.hex}"></span>Slot ${d.slot}: ${d.name}</span>`
+                    ).join("")}
+                  </div>
+                </div>
+              ` : ""}
+              ${statPrefix ? `<div style="margin-top:6px;"><strong>Prefix Stats:</strong> ${statPrefix}</div>` : ""}
+              ${statList.length ? `<ul class="stat-list">${statList.map(s => `<li>${s}</li>`).join("")}</ul>` : `<div style="color:var(--muted); margin-top:6px;">Fără stats directe.</div>`}
+
+              ${upgradeItems.length ? `
+                <div class="upgrade-block">
+                  <strong>Upgrades (Runes / Sigils):</strong>
+                  <ul class="upgrade-list">
+                    ${upgradeItems.map(u => `
+                      <li>
+                        <span class="rarity-${u.rarity}">${u.name}</span>
+                        <span class="upgrade-meta">(${u.details?.type || u.type})</span>
+                      </li>
+                    `).join("")}
+                  </ul>
+                </div>
+              ` : ""}
+
+              ${infusionItems.length ? `
+                <div class="upgrade-block">
+                  <strong>Infusions:</strong>
+                  <ul class="upgrade-list">
+                    ${infusionItems.map(inf => `
+                      <li>
+                        <span class="rarity-${inf.rarity}">${inf.name}</span>
+                        ${inf.details?.infix_upgrade?.attributes?.length
+                          ? `<span class="upgrade-meta"> — ${inf.details.infix_upgrade.attributes.map(a => `+${a.modifier} ${a.attribute}`).join(", ")}</span>`
+                          : ""}
+                      </li>
+                    `).join("")}
+                  </ul>
+                </div>
+              ` : ""}
+
+              ${item.description ? `<div class="desc">${item.description}</div>` : ""}
+            </div>
+          </details>
+        `;
+      }
+      html += `</div>`;
+    } else {
+      (c.bags || []).forEach((bag, bagIdx) => {
+        if (!bag) return;
+        const bagItem = itemCache.get(bag.id);
+        html += `<div class="section-card">
+          <div class="section-title">${bagItem?.name || `Bag ${bagIdx + 1}`} (${bag.size} slots)</div>
+          <div class="inv-grid">`;
+        (bag.inventory || []).forEach((slot, slotIdx) => {
+          if (!slot) {
+            html += `<div class="inv-slot" title="Slot ${slotIdx + 1} (gol)"></div>`;
+            return;
+          }
+          const item = itemCache.get(slot.id);
+          const rarityClass = item ? `rarity-${item.rarity}` : "";
+          html += `
+            <div class="inv-slot ${rarityClass}" title="Slot ${slotIdx + 1}: ${item ? `${item.name} (${item.rarity})` : slot.id}">
+              ${item?.icon ? `<img src="${item.icon}" alt="">` : ""}
+              ${slot.count > 1 ? `<span class="inv-count">${slot.count}</span>` : ""}
+            </div>
+          `;
+        });
+        html += `</div></div>`;
+      });
+    }
+
+    appEl.innerHTML = html;
+  }
+
+  toggleKeyBtn.addEventListener("click", () => {
+    keyInput.type = keyInput.type === "password" ? "text" : "password";
+  });
+
+  saveKeyBtn.addEventListener("click", saveCurrentProfile);
+  deleteKeyBtn.addEventListener("click", deleteSelectedProfile);
+  fxToggleBtn.addEventListener("click", () => {
+    state.fxEnabled = !state.fxEnabled;
+    applyFxState();
+  });
+  loadBtn.addEventListener("click", loadAccount);
+
+  savedKeysSelect.addEventListener("change", () => {
+    const label = savedKeysSelect.value;
+    const found = getSavedProfiles().find(p => p.label === label);
+    if (found) {
+      keyLabelInput.value = found.label;
+      keyInput.value = found.key;
+      localStorage.setItem(ACTIVE_PROFILE_STORAGE, found.label);
+      loadAccount();
+    }
+  });
+
+  // Inițializare FX, profiluri și auto-load
+  applyFxState();
+
+  const activeLabel = localStorage.getItem(ACTIVE_PROFILE_STORAGE) || "";
+  refreshProfilesDropdown(activeLabel);
+  const activeProfile = getSavedProfiles().find(p => p.label === activeLabel);
+
+  if (activeProfile) {
+    keyLabelInput.value = activeProfile.label;
+    keyInput.value = activeProfile.key;
+    loadAccount();
+  } else if (state.apiKey) {
+    keyInput.value = state.apiKey;
+    loadAccount();
+  } else {
+    render();
+  }
+</script>
+</body>
+</html>
